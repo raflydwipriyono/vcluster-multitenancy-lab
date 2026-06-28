@@ -70,7 +70,7 @@ curl -sO https://dl.min.io/client/mc/release/linux-amd64/mc
 chmod +x mc
 sudo mv mc /usr/local/bin/mc
 
-mc alias set local http://192.168.10.10:30900 velero velero123
+mc alias set local http://192.168.101.15:30900 velero velero123
 mc mb local/velero-backups
 ```
 

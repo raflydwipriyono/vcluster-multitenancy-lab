@@ -23,7 +23,7 @@ This lab walks through building a multi-tenant Kubernetes environment using vClu
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  vm-x  192.168.10.10  (primary)                              │
+│  vm-x  192.168.101.15  (primary)                              │
 │  k3s host cluster + vCluster Platform                        │
 │                                                              │
 │  ┌─ ns-a ──────────────────┐  ┌─ ns-b ──────────────────┐   │
@@ -33,7 +33,7 @@ This lab walks through building a multi-tenant Kubernetes environment using vClu
 └──────────────────────────────────────────────────────────────┘
 
 ┌──────────────────────────────────────────────────────────────┐
-│  vm-y  192.168.10.20  (secondary)                            │
+│  vm-y  192.168.101.16  (secondary)                            │
 │  k3s host cluster, connected to Platform on vm-x             │
 │                                                              │
 │  ┌─ ns-c ──────────────────┐                                 │

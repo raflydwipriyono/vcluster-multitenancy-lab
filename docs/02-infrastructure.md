@@ -17,7 +17,7 @@ chmod 600 ~/.kube/config
 The default kubeconfig points to `127.0.0.1`. Replace it with the LAN IP so the config works from other machines later:
 
 ```bash
-sed -i 's/127.0.0.1/192.168.10.10/' ~/.kube/config
+sed -i 's/127.0.0.1/192.168.101.15/' ~/.kube/config
 ```
 
 Verify the node is ready:

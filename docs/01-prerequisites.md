@@ -16,11 +16,11 @@ Ubuntu 22.04 LTS on both machines.
 ## Network
 
 - Both machines reachable from each other over LAN
-- vm-x IP: `192.168.10.10`
-- vm-y IP: `192.168.10.20`
+- vm-x IP: `192.168.101.15`
+- vm-y IP: `192.168.101.16`
 - Outbound internet access on both machines for pulling images and Helm charts
 
-If your IPs differ, replace `192.168.10.10` and `192.168.10.20` in every command throughout this lab.
+If your IPs differ, replace `192.168.101.15` and `192.168.101.16` in every command throughout this lab.
 
 ## Tools installed on vm-x
 

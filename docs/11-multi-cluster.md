@@ -11,7 +11,7 @@ curl -sfL https://get.k3s.io | sh -
 sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
 sudo chown $USER ~/.kube/config
 chmod 600 ~/.kube/config
-sed -i 's/127.0.0.1/192.168.10.20/' ~/.kube/config
+sed -i 's/127.0.0.1/192.168.101.16/' ~/.kube/config
 kubectl get nodes
 ```
 
@@ -27,7 +27,7 @@ vm-y   Ready    control-plane,master   1m    v1.31.x+k3s1
 Run this on **vm-x**:
 
 ```bash
-scp ubuntu@192.168.10.20:~/.kube/config ~/.kube/config-vm-y
+scp ubuntu@192.168.101.16:~/.kube/config ~/.kube/config-vm-y
 ```
 
 Merge the two configs:

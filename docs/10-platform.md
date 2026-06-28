@@ -39,7 +39,7 @@ vcluster platform login
 From your workstation, open an SSH tunnel:
 
 ```bash
-ssh -L 8080:localhost:8080 ubuntu@192.168.10.10 -N &
+ssh -L 8080:localhost:8080 ubuntu@192.168.101.15 -N &
 ```
 
 Open `http://localhost:8080` in your browser. Complete the first-run wizard to set an admin username and password.
@@ -52,7 +52,7 @@ kubectl -n vcluster-platform patch svc loft \
   -p '{"spec":{"type":"NodePort","ports":[{"port":443,"nodePort":30443}]}}'
 ```
 
-Then access `https://192.168.10.10:30443` from any device on your LAN.
+Then access `https://192.168.101.15:30443` from any device on your LAN.
 
 ## Step 4 — Create a Project
 
