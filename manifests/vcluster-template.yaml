@@ -1,0 +1,22 @@
+apiVersion: management.loft.sh/v1
+kind: VirtualClusterTemplate
+metadata:
+  name: standard-k8s-v132
+spec:
+  displayName: "Standard K8s 1.32 Template"
+  description: "Approved base config for engineering tenants"
+  template:
+    metadata: {}
+    spec:
+      helmRelease:
+        values: |
+          controlPlane:
+            distro:
+              k8s:
+                enabled: true
+                image:
+                  tag: v1.32.3
+            statefulSet:
+              resources:
+                requests: { cpu: "200m", memory: "256Mi" }
+                limits:   { cpu: "1",    memory: "512Mi" }

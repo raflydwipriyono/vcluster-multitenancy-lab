@@ -1,0 +1,8 @@
+controlPlane:
+  distro:
+    k3s:
+      enabled: true
+  statefulSet:
+    resources:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits:   { cpu: "1",    memory: "512Mi" }

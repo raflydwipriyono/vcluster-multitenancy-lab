@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-pvc
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stateful-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: stateful }
+  template:
+    metadata:
+      labels: { app: stateful }
+    spec:
+      containers:
+      - name: writer
+        image: busybox:latest
+        command: [sh, -c, "while true; do echo $(date) >> /data/log.txt; sleep 5; done"]
+        volumeMounts:
+        - { name: data, mountPath: /data }
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: data-pvc

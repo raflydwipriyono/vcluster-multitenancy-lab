@@ -1,0 +1,10 @@
+controlPlane:
+  distro:
+    k8s:
+      enabled: true
+      image:
+        tag: v1.31.9
+  statefulSet:
+    resources:
+      requests: { cpu: "200m", memory: "256Mi" }
+      limits:   { cpu: "1",    memory: "512Mi" }
