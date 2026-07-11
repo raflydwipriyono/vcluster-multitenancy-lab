@@ -23,7 +23,6 @@ kubectl create namespace ns-b
 helm install vc-b loft-sh/vcluster \
   --namespace ns-b \
   --values configs/vc-b.yaml \
-  --repository-config=''
 ```
 
 Wait for the control-plane StatefulSet to be ready:
@@ -42,20 +41,20 @@ Expected output:
 
 ```
 NAME   NAMESPACE   STATUS    VERSION   AGE
-vc-a   ns-a        Running   0.34.0    5m
-vc-b   ns-b        Running   0.34.0    30s
+vc-a   ns-a        Running   0.32.2    5m
+vc-b   ns-b        Running   0.35.1    30s
 ```
 
 ## Connect and Deploy Workload B
 
 ```bash
-vcluster connect vc-b --namespace ns-b
+vcluster connect vc-b --namespace ns-b -- bash
 ```
 
 Verify the Kubernetes version. Because `configs/vc-b.yaml` pins `image.tag: v1.31.9`, the version is upstream Kubernetes — not k3s — even though the host cluster runs k3s:
 
 ```bash
-kubectl version --short
+kubectl version
 ```
 
 Expected:
@@ -79,6 +78,12 @@ Return to the host:
 
 ```bash
 vcluster disconnect
+exit
+```
+
+Verify the cluster vc-b pods from the host:
+```bash
+kubectl -n ns-b get pods
 ```
 
 ---

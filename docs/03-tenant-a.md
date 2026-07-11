@@ -12,9 +12,11 @@ vcluster create vc-a \
   --values configs/vc-a-k3s.yaml
 ```
 
-After creation, the CLI automatically switches your kubectl context into the vCluster. Verify:
+After creation, to switch your kubectl context into the vCluster do:
 
 ```bash
+ctrl + c
+vcluster connect vc-a -n ns-a -- bash
 kubectl config current-context
 ```
 
@@ -23,13 +25,14 @@ Expected output contains `vc-a` and `ns-a`.
 Check the Kubernetes version. The k3s distro reports a k3s-suffixed version string:
 
 ```bash
-kubectl version --short
+kubectl version
+kubectl get ns
 ```
 
 Expected:
 
 ```
-Server Version: v1.31.x+k3s1
+Server Version: v1.35.0+k3s1
 ```
 
 ## Deploy Workload A
@@ -47,6 +50,7 @@ kubectl -n app get pods
 
 ```bash
 vcluster disconnect
+exit #to exit from shell created by bash
 ```
 
 ## Observe the Syncer

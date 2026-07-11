@@ -13,6 +13,8 @@ sudo chown $USER ~/.kube/config
 chmod 600 ~/.kube/config
 sed -i 's/127.0.0.1/192.168.101.16/' ~/.kube/config
 kubectl get nodes
+
+curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 ```
 
 Expected:
@@ -22,178 +24,107 @@ NAME   STATUS   ROLES                  AGE   VERSION
 vm-y   Ready    control-plane,master   1m    v1.31.x+k3s1
 ```
 
-## Step 2 — Merge Kubeconfigs on vm-x
-
-Run this on **vm-x**:
-
-```bash
-scp ubuntu@192.168.101.16:~/.kube/config ~/.kube/config-vm-y
-```
-
-Merge the two configs:
-
-```bash
-KUBECONFIG=~/.kube/config:~/.kube/config-vm-y \
-  kubectl config view --flatten > ~/.kube/config-merged
-
-mv ~/.kube/config-merged ~/.kube/config
-```
-
-Rename the contexts so they are easy to identify. The k3s default context name is `default`. After merging there will be a conflict — rename each:
-
-```bash
-kubectl config get-contexts
-```
-
-Use the output to identify which context belongs to vm-x and which to vm-y, then rename:
-
-```bash
-kubectl config rename-context default vm-x
-# If vm-y also has a context named "default":
-kubectl config rename-context default vm-y
-```
-
-Verify:
-
-```bash
-kubectl config get-contexts
-```
-
-Expected:
+## Step 2 — Install vCluster CLI on vm-y
 
 ```
-CURRENT   NAME   CLUSTER
-*         vm-x   vm-x
-          vm-y   vm-y
+curl -L -o vcluster "https://github.com/loft-sh/vcluster/releases/latest/download/vcluster-linux-amd64" && sudo install -c -m 0755 vcluster /usr/local/bin && rm -f vcluster
 ```
 
-## Step 3 — Connect vm-y to the Platform
 
-Make sure you are on the vm-x context and logged into the Platform:
+## Step 3 - Connect k3s cluster on vm-y from vCluster Platform UI
 
-```bash
-kubectl config use-context vm-x
-vcluster platform login
-```
+To connect vm-y to Platform, we decide to make a new access key for the authentication (separated access key used in vm-x).
+Make sure the new access key all option in scope are uncheck and limit scope are empty (to make this access key unrestricted)
 
-Connect vm-y. This installs the Platform Agent Helm chart onto vm-y. The agent makes an outbound HTTPS connection back to the Platform on vm-x. No inbound connection from vm-x to vm-y is required:
-
-```bash
-vcluster platform add cluster vm-y \
-  --display-name "VM Y" \
-  --context vm-y
-```
-
-Wait about 60 seconds for the agent to install and register.
-
-Verify the agent is running on vm-y:
-
-```bash
-kubectl --context vm-y -n vcluster-platform get pods
-```
-
-Expected: `loft-agent-xxx   1/1   Running`
-
-Verify vm-y appears in the Platform:
-
-```bash
-vcluster platform list clusters
-```
-
-Expected:
+In the browser : In left bar menu find SSH Keys → Access Keys → Create access key → uncheck all option → create access key
+Then access key CRD should look like this
 
 ```
-CLUSTER   AGE
-vm-x      1h
-vm-y      30s
+apiVersion: management.loft.sh/v1
+kind: OwnedAccessKey
+metadata:
+  name: ''
+spec:
+  user: admin
+  displayName: vcluster-server-2
 ```
 
-## Step 4 — Move Tenant C to vm-y
+Then proceed to connect vm-y to platform
 
-Delete vc-c from vm-x:
+In the browser : In left bar menu find Control Plane Cluster → Host Cluster → Connect Cluster → Select vCluster CLI → Enter the cluster name and Next → Copy the command Paste the command in the vm-y terminal
 
-```bash
-vcluster platform delete vcluster vc-c --project proj-lab
+Exec this command in vm-y and it will install vcluster platform agent on vm-y
+
+```
+vcluster platform logout
+cp /etc/rancher/k3s/k3s.yaml ~/.kube/k3s.yaml
+KUBECONFIG=/root/.kube/k3s.yaml vcluster platform login https://192.168.101.15:32636 --access-key <inser-your-access-key-here> --insecure
+KUBECONFIG=/root/.kube/k3s.yaml vcluster platform add cluster vcluster-server-2 --display-name "vcluster-server-2" --helm-values 'https://192.168.101.15:32636/clusters/agent-values/vcluster-server-2?token=REDACTED' 
 ```
 
-Re-create it targeting vm-y:
+## Step 4 — Create new tenant in vm-y
 
-```bash
-vcluster platform create vcluster vc-c \
-  --project proj-lab \
-  --cluster vm-y \
-  --values configs/vc-c.yaml
-```
+In the browser : In left bar menu select project (ex. Default project) → find Tenant Clusters → Create Tenant Cluster → Select template → select vcluster-server-2 as the control plane host → Create cluster
+
+Notes: If vm-y is not shown in the control plane host options, please log out and login again in the platfrom ui.
 
 Verify the namespace appeared on vm-y:
 
 ```bash
-kubectl --context vm-y get namespace ns-c
-kubectl --context vm-y -n ns-c get pods
+kubectl get ns 
+kubectl get all -n loft-default-v-tenant-d
 ```
 
-Expected: `vc-c-0   2/2   Running` — control plane running on vm-y.
+Expected: `pod/tenant-d-0  1/1   Running` — control plane running on vm-y.
 
-Verify the Platform on vm-x still lists and manages it:
+Verify the Platform lists and manages it:
 
 ```bash
-kubectl config use-context vm-x
-vcluster platform list vclusters --project proj-lab
+vcluster list --driver platform
 ```
 
 Expected:
 
 ```
-NAME   CLUSTER   STATUS   AGE
-vc-c   vm-y      Running  1m
+NAME   |        NAMESPACE        | PROJECT | STATUS | VERSION
+tenant-d | loft-default-v-tenant-d | default | Ready  | 0.35.0 
 ```
 
-## Step 5 — Connect to vc-c Through the Platform Proxy
+## Step 5 — Connect to tenant-d Through the Platform Proxy
 
 The Platform proxy handles routing. You do not need vm-y's kubeconfig file:
+exec from vm-y
 
 ```bash
-vcluster platform connect vcluster vc-c --project proj-lab
+vcluster disconnect
+vcluster platform logout
+vcluster platform login https://192.168.101.15:32636 --access-key <insert-your-acces-key> --insecure
 ```
 
-```bash
-kubectl get nodes
-```
+Get vcluster tenant-d kubeconfig from platfrom:
+In the browser : In left bar menu find Tenant Clusters → Select tenant-d → Click Connect button → select Generate Kubeconfig with vcluster Platform authentication → Copy or Download the kubeconfig file
 
-Expected: `vm-y   Ready` — the vm-y node, accessed from vm-x via the Platform proxy.
+use the new kubeconfig file in vm-y to connect to tenant-d
+```
+nano /root/tenant-d-kubeconfig.yaml 
+unset KUBECONFIG
+export KUBECONFIG=/root/tenant-d-kubeconfig.yaml 
+kubectl config current-context   #expectation output : vcluster-platform-vcluster_tenant-d_default
+```
 
 Deploy a workload:
 
 ```bash
 kubectl create namespace app
-kubectl -n app create deployment workload-c \
+kubectl -n app create deployment workload-d \
   --image=nginx:alpine \
   --replicas=2
 kubectl -n app get pods
 ```
 
-Pods are running on vm-y. You are managing them from vm-x through the Platform.
+Verify workload visible from platform UI
 
-```bash
-vcluster disconnect
-```
-
-## Summary
-
-All three tenants are now visible in one place:
-
-```bash
-vcluster platform list vclusters --project proj-lab
-```
-
-Expected:
-
-```
-NAME   CLUSTER   NAMESPACE   STATUS   K8S VER   CREATED VIA   AGE
-vc-a   vm-x      ns-a        Running  v1.31.9   CLI           3h
-vc-b   vm-x      ns-b        Running  v1.32.3   Helm          3h
-vc-c   vm-y      ns-c        Running  v1.32.3   Platform UI   10m
-```
+In the browser : In left bar menu find Tenant Clusters → Select tenant-d → Inspect Resources → check Namespace and Pods tab 
 
 ---
 

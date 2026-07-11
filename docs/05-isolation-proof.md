@@ -7,7 +7,7 @@ This lab proves isolation between tenants at three levels: namespace visibility,
 Connect to vc-a and list its namespaces:
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 kubectl get namespaces
 ```
 
@@ -26,6 +26,7 @@ There is no trace of `ns-b`, `vc-b`, or anything from tenant B. The two virtual 
 
 ```bash
 vcluster disconnect
+exit
 ```
 
 ## CRD Scope
@@ -33,7 +34,7 @@ vcluster disconnect
 Install a CRD inside vc-a:
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 kubectl apply -f manifests/simjob-crd.yaml
 kubectl get crd simjobs.lab.dev
 ```
@@ -49,6 +50,7 @@ Disconnect and check the host cluster:
 
 ```bash
 vcluster disconnect
+exit
 kubectl get crd simjobs.lab.dev 2>/dev/null || echo "NOT IN HOST"
 ```
 
@@ -57,9 +59,10 @@ Expected: `NOT IN HOST`
 Check vc-b:
 
 ```bash
-vcluster connect vc-b --namespace ns-b
+vcluster connect vc-b --namespace ns-b -- bash
 kubectl get crd simjobs.lab.dev 2>/dev/null || echo "NOT IN vc-b"
 vcluster disconnect
+exit
 ```
 
 Expected: `NOT IN vc-b`
@@ -77,15 +80,11 @@ kubectl apply -f manifests/quotas.yaml
 Trigger the quota from inside vc-a. First add resource requests so the quota enforcer can count the pods:
 
 ```bash
-vcluster connect vc-a
-kubectl -n app patch deployment workload-a --type=merge -p '{
-  "spec":{"template":{"spec":{"containers":[{
-    "name":"nginx",
-    "resources":{
-      "requests":{"cpu":"200m","memory":"128Mi"},
-      "limits":{"cpu":"200m","memory":"128Mi"}
-    }
-  }]}}}}'
+vcluster connect vc-a -- bash
+kubectl -n app set resources deployment workload-a \
+  --containers=nginx \
+  --requests=cpu=200m,memory=128Mi \
+  --limits=cpu=200m,memory=128Mi
 ```
 
 Scale past the pod limit:
@@ -99,14 +98,13 @@ kubectl -n app get pods | tail -5
 Some pods are `Pending`. Check why:
 
 ```bash
-kubectl -n app describe replicaset -l app=workload-a | grep -A3 "FailedCreate"
+kubectl -n app describe pods workload-a-xxx-yyy | | grep -i event -A 5
 ```
 
 Expected:
 
 ```
-FailedCreate ... Error creating: pods "workload-a-xxx" is forbidden:
-exceeded quota: tenant-cap, requested: pods=1, used: pods=10, limited: pods=10
+Error syncing to host cluster: create object: pods "workload-a-5b5d786457-xmdwf-x-app-x-vc-a" is forbidden: failed quota: tenant-cap
 ```
 
 Reset the replica count:
@@ -114,6 +112,8 @@ Reset the replica count:
 ```bash
 kubectl -n app scale deployment workload-a --replicas=2
 vcluster disconnect
+exit
+kubectl delete -f manifests/quotas.yaml
 ```
 
 ## RBAC — cluster-admin Scoped to the vCluster
@@ -121,12 +121,13 @@ vcluster disconnect
 Inside vc-a, create a service account and bind `cluster-admin` to it:
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 kubectl create serviceaccount lead -n app
 kubectl create clusterrolebinding lead-admin \
   --clusterrole=cluster-admin \
   --serviceaccount=app:lead
 vcluster disconnect
+exit
 ```
 
 From the host, verify the same service account has no privileges:

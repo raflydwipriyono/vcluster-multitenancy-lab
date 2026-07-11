@@ -25,6 +25,7 @@ until vcluster snapshot get vc-b \
   echo "waiting..."; sleep 5
 done
 echo "snapshot ready"
+kubectl -n ns-b exec -it vc-b-0 -- ls -lah /data
 ```
 
 ## Step 2 — Upgrade the CLI
@@ -32,7 +33,9 @@ echo "snapshot ready"
 The CLI version must be greater than or equal to the chart version you are targeting. Upgrade it first:
 
 ```bash
-vcluster upgrade --version 0.34.0
+vcluster --version
+vcluster upgrade --version v0.34.0
+vcluster --version
 ```
 
 If the CLI is already at this version or higher, the command is a no-op.
@@ -48,30 +51,18 @@ vcluster create vc-b \
   --values configs/vc-b-upgraded.yaml
 ```
 
-## Step 4 — Watch the Rollout
-
-The control-plane StatefulSet pod restarts with the new image:
-
-```bash
-kubectl -n ns-b get pods -w
+```
+ctrl + C
+vcluster disconnect
 ```
 
-Expected sequence:
-
-```
-vc-b-0   2/2   Running      0   <- old pod
-vc-b-0   0/2   Terminating  0   <- rolling update
-vc-b-0   0/2   Pending      0
-vc-b-0   2/2   Running      0   <- new pod (v1.32.3 image)
-```
-
-## Step 5 — Verify
+## Step 4 — Verify
 
 Connect to vc-b and check the version:
 
 ```bash
-vcluster connect vc-b --namespace ns-b
-kubectl version --short
+vcluster connect vc-b --namespace ns-b -- bash
+kubectl version
 ```
 
 Expected:
@@ -90,6 +81,7 @@ Expected: both pods in `Running` state.
 
 ```bash
 vcluster disconnect
+exit
 ```
 
 ## Step 6 — Prove Version Independence
@@ -97,18 +89,19 @@ vcluster disconnect
 vc-a was not touched. Its version is unchanged:
 
 ```bash
-vcluster connect vc-a
-kubectl version --short
+vcluster connect vc-a -- bash
+kubectl version
 ```
 
 Expected:
 
 ```
-Server Version: v1.31.x+k3s1
+Server Version: v1.35.0+k3s1
 ```
 
 ```bash
 vcluster disconnect
+exit
 ```
 
 Two tenants, two different Kubernetes versions, one host cluster.

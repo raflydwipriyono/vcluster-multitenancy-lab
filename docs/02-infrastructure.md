@@ -42,7 +42,7 @@ k3s ships its own `kubectl` symlinked at `/usr/local/bin/kubectl`. No separate i
 Pin to a specific version for reproducibility:
 
 ```bash
-VCLUSTER_VERSION="0.34.0"
+VCLUSTER_VERSION="0.32.2"
 curl -L -o vcluster \
   "https://github.com/loft-sh/vcluster/releases/download/v${VCLUSTER_VERSION}/vcluster-linux-amd64"
 sudo install -m 0755 vcluster /usr/local/bin/vcluster

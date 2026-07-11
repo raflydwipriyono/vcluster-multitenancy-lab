@@ -6,7 +6,17 @@ This lab migrates vc-a from the K3s distro to upstream Kubernetes while keeping 
 
 > This migration is one-way. You cannot migrate back from K8s to K3s.
 
-## Step 1 — Snapshot Before Migrating
+## Step 1 — Downgrade the host's vcluster CLI version
+
+> The host's vcluster cli version is 0.34, it cannot load legacy k3s config objects at all because k3s are removed from 0.33 onward. Then we need to downgrade the host's vcluster CLI to <0.33 or matching the target vcluster cli version
+
+```bash
+vcluster --version
+vcluster upgrade --version v0.32.2
+vcluster --version
+```
+
+## Step 2 — Snapshot Before Migrating
 
 ```bash
 vcluster snapshot create vc-a \
@@ -19,14 +29,15 @@ until vcluster snapshot get vc-a \
   echo "waiting..."; sleep 5
 done
 echo "snapshot ready"
+kubectl -n ns-a exec -it vc-a-0 -- ls -lah /data
 ```
 
-## Step 2 — Record the Current State
+## Step 3 — Record the Current State
 
 Note what exists before migration so you can verify it survived:
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 
 echo "--- deployments ---"
 kubectl -n app get deployments
@@ -35,12 +46,13 @@ echo "--- CRDs ---"
 kubectl get crd simjobs.lab.dev
 
 echo "--- K8s version ---"
-kubectl version --short
+kubectl version
 
 vcluster disconnect
+exit
 ```
 
-## Step 3 — Change the Distro
+## Step 4 — Change the Distro
 
 `configs/vc-a-k8s.yaml` is identical to `configs/vc-a-k3s.yaml` except for the distro field:
 
@@ -69,22 +81,10 @@ vcluster create vc-a \
   --values configs/vc-a-k8s.yaml
 ```
 
-## Step 4 — Watch the Migration Logs
-
-The migration happens inside the control-plane pod before it hands off to the new image. Tail the logs to see it:
-
-```bash
-kubectl -n ns-a logs vc-a-0 -c syncer -f 2>/dev/null | grep -i "migrat"
 ```
-
-Expected log lines:
-
+ctrl + c
+vcluster disconnect
 ```
-INFO  Migrating K3s distro certificates to K8s...
-INFO  Migration completed successfully
-```
-
-Press Ctrl-C once you see the completion message.
 
 ## Step 5 — Verify the Image Changed
 
@@ -93,17 +93,17 @@ kubectl -n ns-a get pod vc-a-0 \
   -o jsonpath='{.spec.containers[*].image}' | tr ' ' '\n' | grep loft
 ```
 
-Expected: `ghcr.io/loft-sh/kubernetes:v1.31.9`
+Expected: `ghcr.io/loft-sh/vcluster-pro:0.32.2`
 
 Before migration this showed the k3s image. Now it shows the upstream Kubernetes image.
 
 ## Step 6 — Verify Workloads and CRDs Survived
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 
 echo "--- version ---"
-kubectl version --short
+kubectl version
 # Expected: v1.31.9  (no +k3s1 suffix)
 
 echo "--- deployments ---"
@@ -115,22 +115,7 @@ kubectl get crd simjobs.lab.dev
 # Expected: simjobs.lab.dev <timestamp>
 
 vcluster disconnect
-```
-
-## Step 7 — Verify the Migration Annotation
-
-The syncer writes an annotation on the StatefulSet to prevent accidental re-migration:
-
-```bash
-kubectl -n ns-a get statefulset vc-a \
-  -o jsonpath='{.metadata.annotations}' \
-  | python3 -m json.tool | grep migrat
-```
-
-Expected:
-
-```
-"vcluster.loft.sh/distro-migration": "k3s-to-k8s"
+exit
 ```
 
 ---

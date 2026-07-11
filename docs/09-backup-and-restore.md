@@ -14,7 +14,7 @@ A complete backup of a virtual cluster requires two tools:
 This gives us PV data worth backing up and restoring.
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 kubectl apply -n app -f manifests/stateful-app.yaml
 ```
 
@@ -31,6 +31,7 @@ Expected: timestamped lines written to the volume.
 
 ```bash
 vcluster disconnect
+exit
 ```
 
 ## Step 2 — Snapshot K8s State with vcluster snapshot
@@ -51,7 +52,7 @@ echo "snapshot complete"
 Verify the archive exists inside the control-plane pod:
 
 ```bash
-kubectl -n ns-a exec vc-a-0 -c syncer -- ls -lh /data/backup-a.tar.gz
+kubectl -n ns-a exec -it vc-a-0 -- ls -lah /data
 ```
 
 ## Step 3 — Install MinIO (Velero Backend)
@@ -60,15 +61,17 @@ Velero needs object storage. This deploys MinIO locally on the host cluster:
 
 ```bash
 kubectl apply -f manifests/velero-minio.yaml
-kubectl -n velero-storage rollout status deployment/minio
+kubectl -n velero-storage get all
 ```
+wait until the minio pod running before continues.
 
-Create the backup bucket:
+Install minio client & Create the backup bucket:
 
 ```bash
-curl -sO https://dl.min.io/client/mc/release/linux-amd64/mc
+curl -L -o mc https://dl.min.io/client/mc/release/linux-amd64/mc
 chmod +x mc
-sudo mv mc /usr/local/bin/mc
+./mc --version
+sudo mv mc /usr/local/bin/
 
 mc alias set local http://192.168.101.15:30900 velero velero123
 mc mb local/velero-backups
@@ -77,10 +80,13 @@ mc mb local/velero-backups
 ## Step 4 — Install Velero
 
 ```bash
-VELERO_VERSION="v1.14.0"
-curl -L \
-  "https://github.com/vmware-tanzu/velero/releases/download/${VELERO_VERSION}/velero-${VELERO_VERSION}-linux-amd64.tar.gz" \
-  | tar xz
+VELERO_VERSION=v1.14.0
+
+curl -L --retry 5 --retry-delay 2 \
+  -o velero.tar.gz \
+  "https://github.com/vmware-tanzu/velero/releases/download/${VELERO_VERSION}/velero-${VELERO_VERSION}-linux-amd64.tar.gz"
+tar -xzf velero.tar.gz
+
 sudo mv "velero-${VELERO_VERSION}-linux-amd64/velero" /usr/local/bin/velero
 velero version --client-only
 ```
@@ -121,8 +127,9 @@ The vCluster syncer copies PVC objects from inside vc-a into `ns-a` on the host.
 Find the synced pod that has the data volume mounted:
 
 ```bash
-SYNCED_POD=$(kubectl -n ns-a get pods \
-  --no-headers | grep -v "^vc-a-0" | awk '{print $1}' | head -1)
+SYNCED_POD=$(kubectl -n ns-a get pods -l app=stateful \
+  --no-headers | awk '{print $1}' | head -1)
+
 echo "Annotating: $SYNCED_POD"
 ```
 
@@ -148,6 +155,8 @@ Verify the backup landed in MinIO:
 
 ```bash
 mc ls local/velero-backups/
+mc ls local/velero-backups/backups/
+mc ls local/velero-backups/backups/backup-ns-a/
 ```
 
 ## Step 6 — Simulate Disaster
@@ -213,18 +222,21 @@ vcluster create vc-a \
   --namespace ns-a \
   --upgrade \
   --values configs/vc-a-k8s.yaml
+
+ctrl + C
+vcluster disconnect
 ```
 
 ## Step 8 — Verify the Restore
 
 ```bash
-vcluster connect vc-a
+vcluster connect vc-a -- bash
 ```
 
 Check deployments:
 
 ```bash
-kubectl -n app get deployments
+kubectl -n app get pods -o wide
 ```
 
 Expected: `workload-a` and `stateful-app` both in `Running` state.
@@ -243,12 +255,19 @@ Check the PV data:
 POD=$(kubectl -n app get pod -l app=stateful \
   -o jsonpath='{.items[0].metadata.name}')
 kubectl -n app exec "$POD" -- tail -5 /data/log.txt
+
+date
+
+POD=$(kubectl -n app get pod -l app=stateful \
+  -o jsonpath='{.items[0].metadata.name}')
+kubectl -n app exec "$POD" -- head -5 /data/log.txt
 ```
 
 Expected: log entries from before the disaster are present. The Velero restore brought back the bytes on disk; the vCluster snapshot brought back the K8s objects.
 
 ```bash
 vcluster disconnect
+exit
 ```
 
 ---

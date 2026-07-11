@@ -4,7 +4,7 @@
 
 | Machine | Role | CPU | RAM | Disk |
 |---|---|---|---|---|
-| vm-x | Primary host cluster, Platform | 3 vCPU | 6 GB | 40 GB |
+| vm-x | Primary host cluster, Platform | 4 vCPU | 6 GB | 40 GB |
 | vm-y | Secondary host cluster | 2 vCPU | 4 GB | 40 GB |
 
 vm-y is only needed for [Lab 11 — Multi-Cluster](11-multi-cluster.md). You can complete Labs 1–10 with vm-x alone.

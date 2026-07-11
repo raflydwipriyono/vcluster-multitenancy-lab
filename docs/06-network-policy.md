@@ -13,8 +13,8 @@ This lab verifies open traffic before applying a policy, then verifies the block
 Find the IP of a synced workload-a pod on the host:
 
 ```bash
-NSA_POD=$(kubectl get pods -n ns-a \
-  --no-headers | grep -v "^vc-a-0" | awk '{print $1}' | head -1)
+NSA_POD=$(kubectl get pods -n ns-a -l app=workload-a \
+  --no-headers | awk '{print $1}' | head -1)
 
 NSA_POD_IP=$(kubectl get pod -n ns-a "$NSA_POD" \
   -o jsonpath='{.status.podIP}')
