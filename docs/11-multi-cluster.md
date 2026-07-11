@@ -1,6 +1,6 @@
 # Multi-Cluster
 
-This lab connects vm-y as a second managed host cluster. Tenant C (vc-c) is then moved to run on vm-y, but remains accessible from the Platform on vm-x.
+This lab connects vm-y as a second managed host cluster. Then we will create new Tenant D (tenant-d)  from the Platform to run on vm-y
 
 ## Step 1 — Install k3s on vm-y
 
@@ -92,8 +92,7 @@ tenant-d | loft-default-v-tenant-d | default | Ready  | 0.35.0
 
 ## Step 5 — Connect to tenant-d Through the Platform Proxy
 
-The Platform proxy handles routing. You do not need vm-y's kubeconfig file:
-exec from vm-y
+The Platform proxy handles routing. exec from vm-y
 
 ```bash
 vcluster disconnect
